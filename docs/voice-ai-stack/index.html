@@ -169,7 +169,7 @@
 
       <!-- Interactive SVG Viewport -->
       <div id="canvas-viewport" class="flex-1 w-full h-full cursor-grab active:cursor-grabbing overflow-hidden select-none" style="touch-action: none;">
-        <svg id="arch-svg" viewBox="0 0 1240 700" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+        <svg id="arch-svg" viewBox="0 0 1240 700" class="w-full h-full block" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <marker id="arrow-sky" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
               <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#38bdf8" />
@@ -677,8 +677,8 @@
     const inspectorBadge = document.getElementById('inspector-badge');
     const modeBanner = document.getElementById('mode-banner');
 
-    const BASE_W = 1240;
-    const BASE_H = 700;
+    const BASE_DIAGRAM_W = 1240;
+    const BASE_DIAGRAM_H = 700;
     let zoomLevel = 1.0;
     let viewX = 0;
     let viewY = 0;
@@ -689,54 +689,63 @@
     let startViewY = 0;
     let hasDragged = false;
 
+    function getViewSize(zoom) {
+      const cW = viewport.clientWidth || 390;
+      const cH = viewport.clientHeight || 500;
+      const aspect = cW / cH;
+      let baseW, baseH;
+      if (aspect < (BASE_DIAGRAM_W / BASE_DIAGRAM_H)) {
+        baseW = 1280;
+        baseH = baseW / aspect;
+      } else {
+        baseH = 740;
+        baseW = baseH * aspect;
+      }
+      return {
+        w: baseW / zoom,
+        h: baseH / zoom,
+        cW,
+        cH
+      };
+    }
+
     function applyTransform() {
-      const viewW = +(BASE_W / zoomLevel).toFixed(2);
-      const viewH = +(BASE_H / zoomLevel).toFixed(2);
-      svgEl.setAttribute('viewBox', `${+viewX.toFixed(2)} ${+viewY.toFixed(2)} ${viewW} ${viewH}`);
+      const { w: viewW, h: viewH } = getViewSize(zoomLevel);
+      svgEl.setAttribute('viewBox', `${+viewX.toFixed(2)} ${+viewY.toFixed(2)} ${+viewW.toFixed(2)} ${+viewH.toFixed(2)}`);
       zoomReadout.textContent = `${Math.round(zoomLevel * 100)}%`;
     }
 
+    function fitView() {
+      zoomLevel = 1.0;
+      const { w: viewW, h: viewH } = getViewSize(1.0);
+      viewX = (BASE_DIAGRAM_W / 2) - (viewW / 2);
+      viewY = (BASE_DIAGRAM_H / 2) - (viewH / 2);
+      applyTransform();
+    }
+
     function setZoom(newZoom, focusX, focusY) {
-      newZoom = Math.min(2.8, Math.max(0.45, +newZoom.toFixed(2)));
-      const oldW = BASE_W / zoomLevel;
-      const oldH = BASE_H / zoomLevel;
-      const newW = BASE_W / newZoom;
-      const newH = BASE_H / newZoom;
+      newZoom = Math.min(3.0, Math.max(0.4, +newZoom.toFixed(2)));
+      const oldSize = getViewSize(zoomLevel);
+      const nextSize = getViewSize(newZoom);
 
-      const fX = (focusX !== undefined) ? focusX : (viewX + oldW / 2);
-      const fY = (focusY !== undefined) ? focusY : (viewY + oldH / 2);
+      const fX = (focusX !== undefined) ? focusX : (viewX + oldSize.w / 2);
+      const fY = (focusY !== undefined) ? focusY : (viewY + oldSize.h / 2);
 
-      const ratioX = (fX - viewX) / oldW;
-      const ratioY = (fY - viewY) / oldH;
+      const ratioX = (fX - viewX) / oldSize.w;
+      const ratioY = (fY - viewY) / oldSize.h;
 
-      viewX = fX - ratioX * newW;
-      viewY = fY - ratioY * newH;
+      viewX = fX - ratioX * nextSize.w;
+      viewY = fY - ratioY * nextSize.h;
       zoomLevel = newZoom;
       applyTransform();
     }
 
     function screenToSvg(clientX, clientY) {
-      const rect = svgEl.getBoundingClientRect();
-      const viewW = BASE_W / zoomLevel;
-      const viewH = BASE_H / zoomLevel;
-      const rectAspect = rect.width / rect.height;
-      const viewBoxAspect = viewW / viewH;
-      let renderW = rect.width;
-      let renderH = rect.height;
-      let offsetX = 0;
-      let offsetY = 0;
-
-      if (rectAspect > viewBoxAspect) {
-        renderW = rect.height * viewBoxAspect;
-        offsetX = (rect.width - renderW) / 2;
-      } else {
-        renderH = rect.width / viewBoxAspect;
-        offsetY = (rect.height - renderH) / 2;
-      }
-
-      const svgX = viewX + ((clientX - rect.left - offsetX) / renderW) * viewW;
-      const svgY = viewY + ((clientY - rect.top - offsetY) / renderH) * viewH;
-      return { x: svgX, y: svgY, renderW, renderH };
+      const rect = viewport.getBoundingClientRect();
+      const { w: viewW, h: viewH, cW, cH } = getViewSize(zoomLevel);
+      const svgX = viewX + ((clientX - rect.left) / (rect.width || cW)) * viewW;
+      const svgY = viewY + ((clientY - rect.top) / (rect.height || cH)) * viewH;
+      return { x: svgX, y: svgY, viewW, viewH };
     }
 
     function setMode(mode) {
@@ -854,10 +863,7 @@
       setZoom(zoomLevel - 0.2);
     });
     document.getElementById('zoom-reset').addEventListener('click', () => {
-      zoomLevel = 1.0;
-      viewX = 0;
-      viewY = 0;
-      applyTransform();
+      fitView();
     });
 
     viewport.addEventListener('wheel', (e) => {
@@ -882,11 +888,9 @@
       const dx = e.clientX - startScreenX;
       const dy = e.clientY - startScreenY;
       if (Math.hypot(dx, dy) > 4) hasDragged = true;
-      const pt = screenToSvg(e.clientX, e.clientY);
-      const ratioX = (BASE_W / zoomLevel) / (pt.renderW || viewport.clientWidth);
-      const ratioY = (BASE_H / zoomLevel) / (pt.renderH || viewport.clientHeight);
-      viewX = startViewX - dx * ratioX;
-      viewY = startViewY - dy * ratioY;
+      const { w: viewW, h: viewH, cW, cH } = getViewSize(zoomLevel);
+      viewX = startViewX - dx * (viewW / cW);
+      viewY = startViewY - dy * (viewH / cH);
       applyTransform();
     });
 
@@ -924,11 +928,9 @@
         const dy = e.touches[0].clientY - startScreenY;
         if (Math.hypot(dx, dy) > 4) hasDragged = true;
         e.preventDefault();
-        const pt = screenToSvg(e.touches[0].clientX, e.touches[0].clientY);
-        const ratioX = (BASE_W / zoomLevel) / (pt.renderW || viewport.clientWidth);
-        const ratioY = (BASE_H / zoomLevel) / (pt.renderH || viewport.clientHeight);
-        viewX = startViewX - dx * ratioX;
-        viewY = startViewY - dy * ratioY;
+        const { w: viewW, h: viewH, cW, cH } = getViewSize(zoomLevel);
+        viewX = startViewX - dx * (viewW / cW);
+        viewY = startViewY - dy * (viewH / cH);
         applyTransform();
       } else if (e.touches.length === 2 && initialPinchDist && pinchSvgCenter) {
         e.preventDefault();
@@ -997,6 +999,8 @@
     document.getElementById('btn-download-svg').addEventListener('click', () => {
       const svgEl = document.getElementById('arch-svg');
       const clone = svgEl.cloneNode(true);
+      clone.setAttribute('viewBox', '0 0 1240 700');
+      clone.removeAttribute('preserveAspectRatio');
       clone.setAttribute('style', 'background:#0f172a; font-family: Inter, sans-serif;');
       const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -1010,13 +1014,24 @@
       showToast('Downloaded SVG diagram');
     });
 
+    window.addEventListener('resize', () => {
+      const oldCenter = {
+        x: viewX + (svgEl.viewBox.baseVal?.width || 1240) / 2,
+        y: viewY + (svgEl.viewBox.baseVal?.height || 700) / 2
+      };
+      const { w: nextW, h: nextH } = getViewSize(zoomLevel);
+      viewX = oldCenter.x - nextW / 2;
+      viewY = oldCenter.y - nextH / 2;
+      applyTransform();
+    });
+
     // Init
     if (window.lucide) {
       lucide.createIcons();
     }
     setMode('all');
     selectNode('llm-router');
-    applyTransform();
+    fitView();
 
     // CDN Health Check / Auto Fallback detection
     window.addEventListener('load', () => {

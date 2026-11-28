@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runner Fleet · Cloud Team</title>
+<style>
+  :root {
+    --paper: #f5f1e8; --card: #fffdf8; --ink: #1b2a26; --muted: #5b6b66;
+    --green: #0f766e; --orange: #ea580c; --mark: #fde68a; --line: #1b2a26;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; overflow: hidden;
+    background-image: radial-gradient(rgba(27,42,38,.14) 1px, transparent 1px); background-size: 26px 26px;
+  }
+  #deck { position: relative; height: 100%; }
+  #bar { position: fixed; top: 0; left: 0; height: 6px; background: var(--orange); width: 0; transition: width .35s ease; z-index: 20; }
+
+  .slide {
+    position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center;
+    padding: 5vh max(6vw, calc((100vw - 1040px) / 2)) 14vh; overflow: hidden;
+  }
+  .slide.active { display: flex; animation: rise .45s ease; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+  .kicker { display: flex; align-items: center; gap: .8rem; margin: 0 0 1.4rem; color: var(--green); font-weight: 800; letter-spacing: .2em; text-transform: uppercase; font-size: .9rem; }
+  .kicker::before { content: ""; width: 2.6rem; height: 3px; background: var(--orange); }
+
+  h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(3.4rem, 11vw, 8.5rem); font-weight: 800; letter-spacing: -.035em; line-height: .98; }
+  h2 { margin: 0 0 .5rem; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 5.4vw, 4rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; }
+  mark { background: linear-gradient(transparent 58%, var(--mark) 58%); color: inherit; padding: 0 .1em; }
+  .sub { margin: 1.6rem 0 0; max-width: 40rem; color: var(--muted); font-size: clamp(1.15rem, 2.2vw, 1.6rem); line-height: 1.45; }
+  .lead { margin: 0 0 2.4rem; max-width: 44rem; color: var(--muted); font-size: clamp(1.05rem, 1.9vw, 1.3rem); line-height: 1.45; }
+  a { color: var(--green); font-weight: 600; text-underline-offset: 3px; }
+
+  /* hero runner blocks: spin up one by one, hold, then spin down, on a loop */
+  .blocks { display: flex; gap: .55rem; margin-top: 2.4rem; }
+  .blocks i { width: 2.1rem; height: 2.1rem; border: 2px solid var(--ink); background: var(--green); border-radius: 6px; transform: scale(0); animation: cycle 7s ease-in-out infinite; }
+  .blocks i:nth-child(odd) { background: var(--orange); }
+  @keyframes cycle {
+    0% { transform: scale(0); opacity: 1; }
+    8% { transform: scale(1.15); }
+    12%, 55% { transform: scale(1); opacity: 1; }
+    68% { transform: scale(.7); opacity: .15; }
+    78%, 100% { transform: scale(0); opacity: 0; }
+  }
+  .blocks i:nth-child(1) { animation-delay: 0s; }   .blocks i:nth-child(2) { animation-delay: .2s; }
+  .blocks i:nth-child(3) { animation-delay: .4s; }  .blocks i:nth-child(4) { animation-delay: .6s; }
+  .blocks i:nth-child(5) { animation-delay: .8s; }  .blocks i:nth-child(6) { animation-delay: 1s; }
+  .blocks i:nth-child(7) { animation-delay: 1.2s; } .blocks i:nth-child(8) { animation-delay: 1.4s; }
+
+  /* cards */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.2rem; }
+  .card { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); padding: 1.1rem 1.3rem; transition: transform .15s, box-shadow .15s; }
+  .card:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 var(--ink); }
+  .card .i { font-size: 1.8rem; }
+  .card .t { font-size: 1.3rem; font-weight: 800; margin: .5rem 0 .3rem; }
+  .card .d { color: var(--muted); font-size: 1rem; line-height: 1.4; }
+  .card:nth-child(3n+1) { border-top: 8px solid var(--green); }
+  .card:nth-child(3n+2) { border-top: 8px solid var(--orange); }
+  .card:nth-child(3n+3) { border-top: 8px solid var(--mark); }
+  .tag { display: inline-block; margin-top: .8rem; padding: .15rem .6rem; border: 2px solid var(--ink); border-radius: 999px; font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; background: var(--mark); }
+  .cmd { font-family: Consolas, "Courier New", monospace; font-weight: 700; background: var(--ink); color: var(--mark); padding: .1rem .55rem; border-radius: 6px; font-size: .9em; }
+
+  /* flow */
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.6rem; counter-reset: s; position: relative; }
+  .flow::before { content: ""; position: absolute; top: 1.35rem; left: 5%; right: 5%; height: 3px; background: repeating-linear-gradient(90deg, var(--ink) 0 10px, transparent 10px 18px); }
+  .step { position: relative; text-align: left; opacity: 0; animation: rise .5s ease forwards; }
+  .step:nth-child(1) { animation-delay: .1s; } .step:nth-child(2) { animation-delay: .4s; } .step:nth-child(3) { animation-delay: .7s; }
+  .step:nth-child(4) { animation-delay: 1s; }  .step:nth-child(5) { animation-delay: 1.3s; }
+  .step b { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border-radius: 50%; background: var(--orange); color: #fff; border: 2px solid var(--ink); font-size: 1.15rem; position: relative; }
+  .step .t { font-size: 1.25rem; font-weight: 800; margin: .9rem 0 .25rem; }
+  .step .d { color: var(--muted); font-size: .98rem; line-height: 1.4; }
+  @media (max-width: 860px) { .flow { grid-template-columns: 1fr; } .flow::before { display: none; } }
+
+  /* status */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem; }
+  .col { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); padding: 1.5rem 1.7rem; }
+  .col h3 { margin: 0 0 1rem; font-size: 1rem; letter-spacing: .18em; text-transform: uppercase; }
+  .col.done h3 { color: var(--green); } .col.next h3 { color: var(--orange); }
+  .col ul { margin: 0; padding: 0; list-style: none; }
+  .col li { padding: .45rem 0; border-bottom: 1px dashed rgba(27,42,38,.25); }
+  .col li:last-child { border-bottom: 0; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+
+  .demo { display: inline-block; align-self: flex-start; font-size: clamp(2rem, 6vw, 4.5rem); }
+
+  /* denser, diagram-friendly slides */
+  .tight h2 { font-size: clamp(1.8rem, 3.8vw, 2.9rem); margin-bottom: .3rem; }
+  .tight .lead { margin-bottom: 1.1rem; font-size: clamp(.95rem, 1.5vw, 1.12rem); }
+  .tight .kicker { margin-bottom: .8rem; }
+  .split { display: grid; grid-template-columns: 1fr 1.15fr; gap: 2rem; align-items: center; }
+  .pts { margin: 0; padding: 0; list-style: none; }
+  .pts li { position: relative; padding: .5rem 0 .5rem 1.7rem; color: var(--muted); font-size: 1.05rem; line-height: 1.4; }
+  .pts li b { color: var(--ink); }
+  .pts li::before { content: ""; position: absolute; left: 0; top: .95rem; width: .75rem; height: .75rem; background: var(--orange); border: 2px solid var(--ink); border-radius: 3px; }
+  .note { margin: 1rem 0 0; color: var(--muted); font-size: .95rem; }
+
+  .nd { background: var(--card); border: 2px solid var(--ink); border-top-width: 6px; border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); padding: .5rem .7rem; font-weight: 800; font-size: .92rem; text-align: center; line-height: 1.2; }
+  .nd small { display: block; margin-top: .15rem; font-weight: 500; color: var(--muted); font-size: .76rem; }
+  .nd.g { border-top-color: var(--green); } .nd.o { border-top-color: var(--orange); } .nd.y { border-top-color: #e3b505; }
+  .ln { display: block; margin-bottom: .1rem; text-align: center; font-size: .7rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--green); }
+  .arr { color: var(--orange); font-size: 1.7rem; font-weight: 900; text-align: center; }
+
+  .zone { position: relative; display: flex; gap: .7rem; align-items: center; justify-content: center; padding: 1.8rem .9rem .8rem; border: 2px dashed var(--ink); border-radius: 14px; background: rgba(255,253,248,.6); }
+  .zone.vpc { border-color: var(--green); background: rgba(15,118,110,.07); }
+  .zone .zl { position: absolute; top: .4rem; left: .8rem; font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .net { display: grid; grid-template-columns: 1fr 5rem 1.35fr; gap: .6rem; align-items: center; }
+  .net .mid { text-align: center; font-size: 2.4rem; font-weight: 900; line-height: 1; color: var(--orange); }
+  .net .mid.ok { color: var(--green); font-size: 1.9rem; }
+  .net .mid small { display: block; font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-top: .25rem; }
+  .rowtag { margin: 1rem 0 .4rem; font-size: .78rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .rowtag:first-child { margin-top: 0; }
+
+  .arch { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr auto 1fr; gap: .4rem; align-items: center; }
+  .lane { display: flex; flex-direction: column; gap: .55rem; }
+  .sweep { display: flex; align-items: center; justify-content: center; gap: .8rem; margin-top: 1.1rem; padding: .7rem 1rem; border: 2px dashed var(--ink); border-radius: 14px; background: rgba(255,253,248,.6); }
+  .sweep .ln { margin: 0; }
+  .sweep .nd { min-width: 9rem; }
+  .sweep p { margin: 0; color: var(--muted); font-size: .9rem; max-width: 14rem; text-align: left; }
+
+  .dflow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; }
+  .dstep { position: relative; }
+  .dstep + .dstep::before { content: "\2192"; position: absolute; left: -.95rem; top: 1rem; color: var(--orange); font-weight: 900; font-size: 1.3rem; }
+  .dstep .nd { min-height: 4.2rem; display: grid; place-items: center; }
+  .exit { margin-top: .7rem; padding: .45rem .6rem; border: 2px solid var(--ink); border-radius: 10px; background: var(--mark); font-size: .82rem; font-weight: 600; line-height: 1.3; }
+  .exit b { display: block; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
+  .exit.go { background: #c7ebe5; }
+
+  .cmp { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); overflow: hidden; }
+  .cmp th, .cmp td { padding: .65rem .9rem; text-align: center; border-bottom: 1px dashed rgba(27,42,38,.25); font-size: .98rem; }
+  .cmp th { background: var(--ink); color: var(--paper); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; border-bottom: 0; }
+  .cmp td:first-child, .cmp th:first-child { text-align: left; font-weight: 700; }
+  .cmp tr:last-child td { border-bottom: 0; }
+  .cmp .us { background: #fff3c4; }
+  .cmp th.us { background: var(--orange); color: #fff; }
+  .cmp .y { color: var(--green); font-weight: 800; } .cmp .n { color: var(--orange); font-weight: 800; } .cmp .m { color: var(--muted); font-weight: 600; }
+
+  .chart { background: var(--card); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); padding: 1rem 1.2rem .8rem; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin-top: .5rem; font-size: .85rem; color: var(--muted); }
+  .legend i { display: inline-block; width: .85rem; height: .85rem; margin-right: .4rem; border: 2px solid var(--ink); border-radius: 3px; vertical-align: -.15rem; }
+
+  .code { margin: 0; padding: 1.1rem 1.3rem; background: var(--ink); color: #e7efe9; border-radius: 14px; box-shadow: 6px 6px 0 var(--orange); font-family: Consolas, "Courier New", monospace; font-size: .98rem; line-height: 1.6; }
+  .code .k { color: var(--mark); } .code .h { color: #5eead4; font-weight: 700; }
+  .cards.four { grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .cards.four .card { padding: 1rem 1.1rem; }
+  .cards.four .card .t { font-size: 1.15rem; margin: .3rem 0 .2rem; }
+  .cards.four .card .d { font-size: .88rem; }
+  .cards.six { grid-template-columns: repeat(3, 1fr); }
+  .cards.six .card .t { font-size: 1.1rem; margin: .3rem 0 .2rem; }
+  .cards.six .card .d { font-size: .9rem; }
+  @media (max-width: 900px) { .split, .net, .arch, .dflow, .cards.six, .cards.four { grid-template-columns: 1fr; } .arr { display: none; } .dstep + .dstep::before { display: none; } }
+
+  /* controls */
+  #nav { position: fixed; bottom: 2.4vh; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 1.2rem; z-index: 10; }
+  #nav button { background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); padding: .45rem 1.2rem; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  #nav button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  #nav button:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+  #count { color: var(--muted); min-width: 3.5rem; text-align: center; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .step { opacity: 1; } .blocks i { transform: none; } }
+</style>
+</head>
+<body>
+<main id="deck">
+
+  <section class="slide active">
+    <p class="kicker">Cloud Team</p>
+    <h1>Runner <mark>Fleet</mark></h1>
+    <p class="sub">Self-hosted GitHub Actions runners that scale on demand and cost little when idle.</p>
+    <div class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">The problem, 1 of 2</p>
+    <h2>Hosted runners <mark>cannot reach</mark> our private systems</h2>
+    <p class="lead">GitHub-hosted runners live on GitHub's network. Databases, internal apps and test targets live inside our VPC. A job that needs them has no path.</p>
+    <div class="rowtag">With GitHub-hosted runners</div>
+    <div class="net">
+      <div class="zone"><span class="zl">GitHub cloud</span><div class="nd o">Hosted runner</div></div>
+      <div class="mid">✕<small>no route in</small></div>
+      <div class="zone vpc"><span class="zl">Safelite VPC (private)</span><div class="nd g">Databases</div><div class="nd g">Internal apps</div></div>
+    </div>
+    <div class="rowtag">With the fleet</div>
+    <div class="net">
+      <div class="zone"><span class="zl">GitHub cloud</span><div class="nd">Workflow job<small>runs-on: self-hosted-shared</small></div></div>
+      <div class="mid ok">→<small>job handed over</small></div>
+      <div class="zone vpc"><span class="zl">Safelite VPC (private)</span><div class="nd o">Fleet runner</div><span class="arr">→</span><div class="nd g">Databases</div><div class="nd g">Internal apps</div></div>
+    </div>
+    <p class="note">Examples: Flyway migrations, and scheduled regression tests against apps that are not public facing. Both run on the fleet, so nothing private is exposed to GitHub-hosted runners.</p>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">The problem, 2 of 2</p>
+    <h2>A fixed pool is sized for the <mark>busiest hour</mark></h2>
+    <p class="lead">The obvious fix is always-on self-hosted runners. That trades one problem for two.</p>
+    <div class="split">
+      <ul class="pts">
+        <li><b>Idle costs money.</b> Machines sized for the peak sit unused overnight or on weekends.</li>
+        <li><b>Bursts still wait.</b> Sizing for the average leaves jobs queued during spikes.</li>
+        <li><b>State lingers.</b> A reused machine keeps files and credentials from the last job.</li>
+        <li><b>Babysitting.</b> Someone will be dedicated to monitoring and patching pools.</li>
+      </ul>
+      <div class="chart">
+        <svg viewBox="0 0 520 240" role="img" aria-label="Illustrative chart: always-on capacity is sized for the peak, demand is much lower most of the day">
+          <g stroke="#ea580c" stroke-width="1.5" stroke-dasharray="4 3" fill="rgba(234,88,12,.18)">
+            <rect x="8" y="30" width="36" height="180"/><rect x="50" y="30" width="36" height="180"/><rect x="92" y="30" width="36" height="180"/><rect x="134" y="30" width="36" height="180"/>
+            <rect x="176" y="30" width="36" height="180"/><rect x="218" y="30" width="36" height="180"/><rect x="260" y="30" width="36" height="180"/><rect x="302" y="30" width="36" height="180"/>
+            <rect x="344" y="30" width="36" height="180"/><rect x="386" y="30" width="36" height="180"/><rect x="428" y="30" width="36" height="180"/><rect x="470" y="30" width="36" height="180"/>
+          </g>
+          <g stroke="#1b2a26" stroke-width="2" fill="#0f766e">
+            <rect x="8" y="196" width="36" height="14"/><rect x="50" y="199" width="36" height="11"/><rect x="92" y="201" width="36" height="9"/><rect x="134" y="192" width="36" height="18"/>
+            <rect x="176" y="147" width="36" height="63"/><rect x="218" y="93" width="36" height="117"/><rect x="260" y="66" width="36" height="144"/><rect x="302" y="111" width="36" height="99"/>
+            <rect x="344" y="84" width="36" height="126"/><rect x="386" y="30" width="36" height="180"/><rect x="428" y="129" width="36" height="81"/><rect x="470" y="183" width="36" height="27"/>
+          </g>
+          <line x1="0" y1="210" x2="520" y2="210" stroke="#1b2a26" stroke-width="3"/>
+          <text x="8" y="20" font-size="13" font-weight="700" fill="#ea580c">Always-on: paid for the peak, all day</text>
+          <text x="8" y="232" font-size="12" fill="#5b6b66">Hours of the day (illustrative shape, not measured)</text>
+        </svg>
+        <div class="legend"><span><i style="background:rgba(234,88,12,.25)"></i>Paid for, idle</span><span><i style="background:#0f766e"></i>Actually used</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Why self-hosted runners</p>
+    <h2>Inside our network, <mark>only when needed</mark></h2>
+    <p class="lead">One shared fleet gives us the reach of self-hosted runners without the cost of always-on ones.</p>
+    <div class="cards" style="grid-template-columns:repeat(2,1fr)">
+      <div class="card"><div class="i">🔌</div><div class="t">Private network access</div><div class="d">Runners sit in private subnets and reach databases directly. Outbound is limited to HTTPS plus database ports.</div></div>
+      <div class="card"><div class="i">💸</div><div class="t">Pay while a job runs</div><div class="d">Spot instances start per job and terminate after it. Nothing runs when nothing is queued.</div></div>
+      <div class="card"><div class="i">✨</div><div class="t">Fresh machine every job</div><div class="d">One instance runs exactly one job, so no leftover files or credentials reach the next job.</div></div>
+      <div class="card"><div class="i">🤝</div><div class="t">One fleet for the org</div><div class="d">Teams opt in with a runner label. No team runs, patches or pays for its own runners.</div></div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">The options</p>
+    <h2>Why a <mark>fleet</mark> and not the alternatives</h2>
+    <p class="lead">Each alternative gives up something we need.</p>
+    <table class="cmp">
+      <thead><tr><th></th><th>GitHub-hosted</th><th>Always-on self-hosted</th><th class="us">Our fleet</th></tr></thead>
+      <tbody>
+        <tr><td>Reaches private databases</td><td class="n">✗</td><td class="y">✓</td><td class="us y">✓</td></tr>
+        <tr><td>Cost when idle</td><td class="y">None</td><td class="n">Paid 24/7</td><td class="us y">Near zero</td></tr>
+        <tr><td>Fresh machine per job</td><td class="y">✓</td><td class="n">✗</td><td class="us y">✓</td></tr>
+        <tr><td>Handles bursts</td><td class="y">✓</td><td class="n">Fixed size</td><td class="us y">Up to max_capacity</td></tr>
+        <tr><td>Who keeps it running</td><td class="m">GitHub</td><td class="m">Every team</td><td class="us m">Cloud Team, one pattern</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">How we built it</p>
+    <h2>The <mark>architecture</mark></h2>
+    <p class="lead">Serverless control plane on AWS, deployed as the Sandcastle <span class="cmd">github_runner_fleet</span> pattern. One fleet per account and region.</p>
+    <div class="arch">
+      <div class="lane"><span class="ln">GitHub</span><div class="nd">Workflow job<small>runs-on: self-hosted-shared</small></div><div class="nd">GitHub App<small>sends the webhook</small></div></div>
+      <div class="arr">→</div>
+      <div class="lane"><span class="ln">Ingest</span><div class="nd g">API Gateway</div><div class="nd g">Webhook Lambda<small>verifies the signature</small></div></div>
+      <div class="arr">→</div>
+      <div class="lane"><span class="ln">Queue</span><div class="nd o">SQS queue<small>absorbs bursts</small></div><div class="nd y">Dead-letter queue<small>after 7 failed tries</small></div></div>
+      <div class="arr">→</div>
+      <div class="lane"><span class="ln">Launch</span><div class="nd g">Scale-up Lambda</div><div class="nd">SSM<small>one-time runner config</small></div></div>
+      <div class="arr">→</div>
+      <div class="lane"><span class="ln">Run</span><div class="nd o">EC2 Spot<small>On-Demand fallback</small></div><div class="nd">Runner<small>1 job, then terminates</small></div></div>
+    </div>
+    <div class="sweep">
+      <span class="ln">Clean up</span>
+      <div class="nd">EventBridge<small>every 5 minutes</small></div><span class="arr">→</span>
+      <div class="nd g">Scale-down Lambda</div><span class="arr">→</span>
+      <p>Removes idle instances, ghost runners and orphaned config.</p>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">How it works</p>
+    <h2>One job, <mark>start to finish</mark></h2>
+    <p class="lead">Follow a single workflow run through the fleet.</p>
+    <div class="flow">
+      <div class="step"><b>1</b><div class="t">Webhook</div><div class="d">GitHub sends a queued <span class="cmd">workflow_job</span> event. The Lambda checks the signature and labels.</div></div>
+      <div class="step"><b>2</b><div class="t">Queue</div><div class="d">The event goes into SQS. Bursts wait here and nothing is lost.</div></div>
+      <div class="step"><b>3</b><div class="t">Scale up</div><div class="d">Lambda confirms the job is still queued, checks capacity, then launches an instance.</div></div>
+      <div class="step"><b>4</b><div class="t">Run</div><div class="d">A one-time config is stored in SSM. The runner reads it, deletes it, registers and takes the job.</div></div>
+      <div class="step"><b>5</b><div class="t">Terminate</div><div class="d">The job ends, the runner stops and the instance terminates itself.</div></div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Capacity</p>
+    <h2>Spot first, <mark>then On-Demand</mark></h2>
+    <p class="lead">The scale-up Lambda walks these checks for every queued job.</p>
+    <div class="dflow">
+      <div class="dstep"><div class="nd g">Is the job still queued?</div><div class="exit"><b>If no</b>Drop the message</div></div>
+      <div class="dstep"><div class="nd g">Room under max_capacity?</div><div class="exit"><b>If no</b>Requeue with a 60 s delay; the job waits</div></div>
+      <div class="dstep"><div class="nd o">Try Spot: next type and subnet</div><div class="exit"><b>On capacity error</b>Try the next combination</div></div>
+      <div class="dstep"><div class="nd o">120 s Spot budget spent?</div><div class="exit"><b>If yes</b>Skip to On-Demand</div></div>
+      <div class="dstep"><div class="nd y">Launch and register</div><div class="exit go"><b>Result</b>Normal pickup is about 90 s on Spot</div></div>
+    </div>
+    <p class="note">Instance types are tried in order (for example c6a, c5, c8i, c7a, c6i) and all share one CPU architecture. A single sold-out Spot type used to leave jobs queued; the <a href="https://github.com/Safelite/SandcastleV2/issues/2118" target="_blank" rel="noopener noreferrer">ordered fallback</a> fixed that.</p>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Safeguards</p>
+    <h2>Built to stay <mark>healthy</mark></h2>
+    <p class="lead">Four safeguards keep cost and failures in check.</p>
+    <div class="cards" style="grid-template-columns:repeat(2,1fr)">
+      <div class="card"><div class="i">🚦</div><div class="t">Capacity cap</div><div class="d"><span class="cmd">max_capacity</span> (default 20). At the cap the job waits in the queue instead of failing.</div></div>
+      <div class="card"><div class="i">🛟</div><div class="t">Fallback</div><div class="d">Spot across ordered instance types, then On-Demand after a 120 s budget.</div></div>
+      <div class="card"><div class="i">🧹</div><div class="t">Scale down</div><div class="d">Every 5 min: remove ghost runners, instances idle over 30 min or never registered, and orphaned config.</div></div>
+      <div class="card"><div class="i">📬</div><div class="t">Dead-letter queue</div><div class="d">7 failed tries (about 35 min), kept 14 days, pages P2. The job itself stays queued in GitHub.</div></div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Security</p>
+    <h2>Locked down <mark>by design</mark></h2>
+    <p class="lead">Short-lived, narrowly scoped, and nothing public except the webhook.</p>
+    <div class="cards six">
+      <div class="card"><div class="t">Verified webhook</div><div class="d">HMAC-SHA256 signature checked; bad signatures get a 403.</div></div>
+      <div class="card"><div class="t">One job, one instance</div><div class="d">Ephemeral runner with a one-time config; the instance terminates after.</div></div>
+      <div class="card"><div class="t">Private subnets</div><div class="d">Outbound only on 443 plus database ports 5432 and 1433 to internal ranges.</div></div>
+      <div class="card"><div class="t">Short-lived secrets</div><div class="d">The runner config sits in SSM as a secure string and is deleted when the runner reads it.</div></div>
+      <div class="card"><div class="t">IMDSv2 required</div><div class="d">Instance metadata needs session tokens.</div></div>
+      <div class="card"><div class="t">Scoped IAM</div><div class="d">Permissions boundary on the runner role; EC2 actions limited by tag.</div></div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Using it</p>
+    <h2>One line in <mark>your workflow</mark></h2>
+    <p class="lead">Teams opt in with a label. Everything else is handled by the fleet.</p>
+    <div class="split">
+<pre class="code"><span class="k">jobs:</span>
+  <span class="k">migrate:</span>
+    <span class="k">runs-on:</span> <span class="h">[self-hosted, self-hosted-shared]</span>
+    <span class="k">steps:</span>
+      - <span class="k">uses:</span> actions/checkout@v4
+      - <span class="k">run:</span> ./migrate.sh</pre>
+      <ul class="pts">
+        <li><b>Pickup is about 90 s</b> on Spot. The fleet test fails a job that waits over 150 s.</li>
+        <li><b>Lost instance mid-job?</b> GitHub does not requeue it. Re-run the job and a new instance launches.</li>
+        <li><b>Check the path first:</b> <span class="cmd">test-connectivity</span> proves a runner can reach a database before you move a pipeline over.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">Verification</p>
+    <h2>How we know it <mark>works</mark></h2>
+    <p class="lead">Three test actions, plus alerts and an on-call runbook.</p>
+    <div class="cards">
+      <div class="card"><div class="t"><span class="cmd">test-runner</span></div><div class="d">One job, one fresh runner</div></div>
+      <div class="card"><div class="t"><span class="cmd">test-concurrency</span></div><div class="d">Burst load respects the cap</div></div>
+      <div class="card"><div class="t"><span class="cmd">test-dlq</span></div><div class="d">Failures land in the DLQ</div></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">Live demo</p>
+    <h2 class="demo"><span class="cmd">test-runner</span></h2>
+    <p class="sub">Watch the webhook, the Spot launch, the job on a fresh runner, and the instance terminating itself.</p>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Not landed</p>
+    <h2>Smarter <mark>alarms</mark></h2>
+    <p class="lead">Observability improvements from recent stress testing and the <a href="https://github.com/Safelite/SandcastleV2/issues/2133" target="_blank" rel="noopener noreferrer">alerting spike</a>.</p>
+    <div class="cards">
+      <div class="card"><div class="i">⏱️</div><div class="t"><a href="https://github.com/Safelite/SandcastleV2/issues/2187" target="_blank" rel="noopener noreferrer">Age, not count</a></div><div class="d">Alarm on oldest message age (10 min), not queue depth</div><span class="tag">Merged</span></div>
+      <div class="card"><div class="i">🔕</div><div class="t"><a href="https://github.com/Safelite/SandcastleV2/issues/2188" target="_blank" rel="noopener noreferrer">Self-closing alerts</a></div><div class="d">P3 alarms recover on their own in OpsGenie</div><span class="tag">Planned</span></div>
+      <div class="card"><div class="i">🔍</div><div class="t"><a href="https://github.com/Safelite/SandcastleV2/issues/2189" target="_blank" rel="noopener noreferrer">Stuck-job check</a></div><div class="d">Argus watches jobs waiting behind a full fleet</div><span class="tag">Planned</span></div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Spot resilience</p>
+    <h2>Multi-pool Spot via <mark>CreateFleet</mark></h2>
+    <p class="lead">Single-type launches risk mass reclaims during surges. A two-tier strategy protects the fleet.</p>
+    <div class="split">
+      <ul class="pts">
+        <li><b>Concentration risk.</b> Today uses <span class="cmd">RunInstances</span> on a single type. 50 jobs concentrated in <span class="cmd">c6a.large</span> lost 20 instances at once in stress testing.</li>
+        <li><b>Delayed job failure.</b> Terminated runners leave workflow jobs hanging for ~10 min until GitHub times out with &quot;lost communication with the server&quot; (no auto-requeue).</li>
+        <li><b>Immediate safety net.</b> On a burst (10+ reclaims), the <a href="https://github.com/Safelite/SandcastleV2/pull/2261" target="_blank" rel="noopener noreferrer">interruption alarm</a> catches the 2-minute AWS warning and pages on-call ~10 min <i>before</i> GitHub reports the job failure.</li>
+        <li><b>Architectural remedy.</b> Current single pool is viable for small Flyway runs, but surges over 30 jobs require <a href="https://github.com/Safelite/SandcastleV2/issues/2215" target="_blank" rel="noopener noreferrer">CreateFleet</a> with price-capacity-optimized across diverse families and AZs.</li>
+      </ul>
+      <div style="display:flex;flex-direction:column;gap:.9rem;">
+        <div class="card" style="padding:1rem 1.15rem;">
+          <div style="display:flex;align-items:center;gap:.6rem;">
+            <span style="font-size:1.5rem;">⚡</span>
+            <div style="font-weight:800;font-size:1.15rem;"><a href="https://github.com/Safelite/SandcastleV2/pull/2261" target="_blank" rel="noopener noreferrer">Interruption alarm</a></div>
+          </div>
+          <p style="margin:.3rem 0 .5rem;color:var(--muted);font-size:.9rem;line-height:1.4;">Immediate alerting safety net. Catches 2-min AWS reclaim warnings to page on-call ~10 min before GitHub fails hung jobs.</p>
+          <span class="tag">Merged</span>
+        </div>
+        <div class="card" style="padding:1rem 1.15rem;">
+          <div style="display:flex;align-items:center;gap:.6rem;">
+            <span style="font-size:1.5rem;">🎲</span>
+            <div style="font-weight:800;font-size:1.15rem;"><a href="https://github.com/Safelite/SandcastleV2/issues/2215" target="_blank" rel="noopener noreferrer">Multi-pool CreateFleet</a></div>
+          </div>
+          <p style="margin:.3rem 0 .5rem;color:var(--muted);font-size:.9rem;line-height:1.4;">Architectural remedy. Spreads spot risk across multiple families (c6a, c6i, c5, m6a) and all AZs.</p>
+          <span class="tag">Next Scale Milestone</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">On the roadmap</p>
+    <h2>What comes <mark>next</mark></h2>
+    <p class="lead">Migration scale, high availability, and network reach.</p>
+    <div class="cards four">
+      <div class="card"><div class="i">📈</div><div class="t"><a href="https://github.com/Safelite/SandcastleV2/issues/2145" target="_blank" rel="noopener noreferrer">ADO scale spike</a></div><div class="d">Capacity modeling and surge testing for migration</div><span class="tag">Open</span></div>
+      <div class="card"><div class="i">🌎</div><div class="t"><a href="https://github.com/Safelite/SandcastleV2/issues/1912" target="_blank" rel="noopener noreferrer">Multi-region</a></div><div class="d">Active-active webhooks and failover</div><span class="tag">Open</span></div>
+      <div class="card"><div class="i">📦</div><div class="t"><a href="https://github.com/Safelite/SandcastleV2/issues/1468" target="_blank" rel="noopener noreferrer">Prebaked image</a></div><div class="d">Runner AMI with tools already installed</div><span class="tag">Open</span></div>
+      <div class="card"><div class="i">🧱</div><div class="t"><a href="https://github.com/Safelite/SandcastleV2/issues/2057" target="_blank" rel="noopener noreferrer">Database firewalls</a></div><div class="d">Return routes and firewall rules, slated for Nov 3</div><span class="tag">Nov 3 Change</span></div>
+    </div>
+  </section>
+
+  <section class="slide tight">
+    <p class="kicker">Status</p>
+    <h2>Where we <mark>are</mark></h2>
+    <p class="lead"><a href="https://github.com/Safelite/SandcastleV2/issues/1470" target="_blank" rel="noopener noreferrer">Parent issue</a></p>
+    <div class="cols">
+      <div class="col done"><h3>Done</h3><ul>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/1469" target="_blank" rel="noopener noreferrer">Agents account and GitHub App</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/1465" target="_blank" rel="noopener noreferrer">Fleet CDK pattern</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/2118" target="_blank" rel="noopener noreferrer">Spot capacity and private connectivity</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/pull/2140" target="_blank" rel="noopener noreferrer">Burst & DLQ test suite</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/pull/2235" target="_blank" rel="noopener noreferrer">Oldest-message-age alarm</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/pull/2261" target="_blank" rel="noopener noreferrer">Spot interruption alarm</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/2056" target="_blank" rel="noopener noreferrer">Database access from the fleet</a></li>
+        <li>E2E verification and <a href="https://cloudsolutions-docs.safelite.io/SRE-and-Observability/Runbooks/On-Call-Guide-GitHub-Actions-Runner-Fleet-Alerts/" target="_blank" rel="noopener noreferrer">runbook</a></li>
+      </ul></div>
+      <div class="col next"><h3>Next</h3><ul>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/2215" target="_blank" rel="noopener noreferrer">CreateFleet Spot strategy</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/2188" target="_blank" rel="noopener noreferrer">Self-closing alerts</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/2189" target="_blank" rel="noopener noreferrer">Argus stuck-job check</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/2145" target="_blank" rel="noopener noreferrer">ADO migration capacity modeling</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/1912" target="_blank" rel="noopener noreferrer">Multi-region failover</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/1468" target="_blank" rel="noopener noreferrer">Prebaked runner image</a></li>
+        <li><a href="https://github.com/Safelite/SandcastleV2/issues/2057" target="_blank" rel="noopener noreferrer">Database firewall requests</a></li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">Discussion</p>
+    <h1><mark>Questions?</mark></h1>
+  </section>
+
+</main>
+
+<div id="bar"></div>
+<nav id="nav" aria-label="Slides">
+  <button id="prev" aria-label="Previous slide">← Back</button>
+  <span id="count" aria-live="polite"></span>
+  <button id="next" aria-label="Next slide">Next →</button>
+</nav>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = 0;
+  const show = n => {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    document.getElementById('count').textContent = `${i + 1} / ${slides.length}`;
+    document.getElementById('prev').style.visibility = i === 0 ? 'hidden' : 'visible';
+    document.getElementById('bar').style.width = `${((i + 1) / slides.length) * 100}%`;
+    history.replaceState(null, '', '#' + (i + 1));
+  };
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('next').onclick = () => show(i + 1);
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(i + 1);
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
+  });
+  let x0 = null;
+  addEventListener('touchstart', e => { x0 = e.touches[0].clientX; });
+  addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1));
+    x0 = null;
+  });
+  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>

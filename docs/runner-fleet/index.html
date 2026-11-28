@@ -133,8 +133,8 @@
   .exit b { display: block; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
   .exit.go { background: #c7ebe5; }
 
-  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; margin: 0.8rem 0; box-shadow: 6px 6px 0 var(--ink); border: 2px solid var(--ink); }
-  .cmp { width: 100%; min-width: 480px; border-collapse: separate; border-spacing: 0; background: var(--card); overflow: hidden; }
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; margin: 0.8rem 0; box-shadow: 6px 6px 0 var(--ink); border: 2px solid var(--ink); touch-action: pan-x pan-y; }
+  .cmp { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); overflow: hidden; }
   .cmp th, .cmp td { padding: .65rem .9rem; text-align: center; border-bottom: 1px dashed rgba(27,42,38,.25); font-size: .98rem; }
   .cmp th { background: var(--ink); color: var(--paper); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; border-bottom: 0; }
   .cmp td:first-child, .cmp th:first-child { text-align: left; font-weight: 700; }
@@ -171,6 +171,8 @@
     .sub { font-size: 1.05rem; line-height: 1.4; }
     .card { padding: 0.9rem 1.1rem; }
     .code { font-size: 0.82rem; padding: 0.8rem 1rem; overflow-x: auto; }
+    .cmp th, .cmp td { padding: .45rem .4rem; font-size: .82rem; }
+    .cmp th { font-size: .72rem; letter-spacing: .02em; padding: .5rem .3rem; }
   }
 
   /* controls */
@@ -517,15 +519,28 @@
   let x0 = null, y0 = null;
   addEventListener('touchstart', e => {
     if (e.touches.length === 1) {
+      // Ignore swipe when gesture starts inside scrollable elements or interactive controls
+      if (e.target.closest('.table-wrap, .chart, .code, svg, pre, nav, a, button')) {
+        x0 = null;
+        y0 = null;
+        return;
+      }
       x0 = e.touches[0].clientX;
       y0 = e.touches[0].clientY;
+    }
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    // If touch moves through a scrollable area, cancel slide transition
+    if (e.target.closest('.table-wrap, .chart, .code, svg, pre, nav, a, button')) {
+      x0 = null;
+      y0 = null;
     }
   }, { passive: true });
   addEventListener('touchend', e => {
     if (x0 === null || y0 === null) return;
     const dx = e.changedTouches[0].clientX - x0;
     const dy = e.changedTouches[0].clientY - y0;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       show(i + (dx < 0 ? 1 : -1));
     }
     x0 = null;

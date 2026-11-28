@@ -156,9 +156,9 @@
 
   /* controls */
   #nav { position: fixed; bottom: 2.4vh; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 1.2rem; z-index: 10; }
-  #nav button { background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); padding: .45rem 1.2rem; font-size: 1rem; font-weight: 700; cursor: pointer; }
-  #nav button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-  #nav button:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+  #nav button, #nav a.hub-btn { background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); padding: .45rem 1.2rem; font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .4rem; }
+  #nav button:active, #nav a.hub-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  #nav button:focus-visible, #nav a.hub-btn:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
   #count { color: var(--muted); min-width: 3.5rem; text-align: center; font-weight: 700; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .step { opacity: 1; } .blocks i { transform: none; } }
 </style>
@@ -455,6 +455,7 @@
 
 <div id="bar"></div>
 <nav id="nav" aria-label="Slides">
+  <a href="../" class="hub-btn" title="Back to presentations hub">⌂ Hub</a>
   <button id="prev" aria-label="Previous slide">← Back</button>
   <span id="count" aria-live="polite"></span>
   <button id="next" aria-label="Next slide">Next →</button>

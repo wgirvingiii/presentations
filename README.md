@@ -21,8 +21,3 @@ The Voice AI Stack diagram includes two seamless modes:
 ### Mode Switching & Resilience
 - Both pages include a header toggle button to switch between Online and Zero-CDN modes on demand.
 - `index.html` includes automatic CDN health detection: if enterprise firewall rules block external CDNs, an alert banner slides in with a one-click redirect to Zero-CDN mode.
-
-## License
-
-Copyright (c) 2026 Warren Irving III. All rights reserved. Proprietary — no redistribution, copying, or modification without written permission.
-

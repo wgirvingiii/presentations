@@ -869,7 +869,6 @@
 
     // Desktop mouse pan
     viewport.addEventListener('mousedown', (e) => {
-      if (e.target.closest('.node-group')) return;
       isPanning = true;
       hasDragged = false;
       startScreenX = e.clientX;
@@ -901,7 +900,6 @@
     viewport.addEventListener('touchstart', (e) => {
       hasDragged = false;
       if (e.touches.length === 1) {
-        if (e.target.closest('.node-group')) return;
         isPanning = true;
         startScreenX = e.touches[0].clientX;
         startScreenY = e.touches[0].clientY;

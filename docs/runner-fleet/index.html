@@ -19,8 +19,12 @@
   #bar { position: fixed; top: 0; left: 0; height: 6px; background: var(--orange); width: 0; transition: width .35s ease; z-index: 20; }
 
   .slide {
-    position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center;
-    padding: 5vh max(6vw, calc((100vw - 1040px) / 2)) 14vh; overflow: hidden;
+    position: absolute; inset: 0; display: none; flex-direction: column; justify-content: flex-start;
+    padding: max(2rem, 5vh) max(1.2rem, calc((100vw - 1040px) / 2)) max(5.5rem, 12vh);
+    overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+  }
+  @media (min-height: 720px) and (min-width: 860px) {
+    .slide:not(.tight) { justify-content: center; }
   }
   .slide.active { display: flex; animation: rise .45s ease; }
   @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
@@ -28,16 +32,16 @@
   .kicker { display: flex; align-items: center; gap: .8rem; margin: 0 0 1.4rem; color: var(--green); font-weight: 800; letter-spacing: .2em; text-transform: uppercase; font-size: .9rem; }
   .kicker::before { content: ""; width: 2.6rem; height: 3px; background: var(--orange); }
 
-  h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(3.4rem, 11vw, 8.5rem); font-weight: 800; letter-spacing: -.035em; line-height: .98; }
-  h2 { margin: 0 0 .5rem; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.2rem, 5.4vw, 4rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; }
+  h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.6rem, 8vw, 8.5rem); font-weight: 800; letter-spacing: -.035em; line-height: .98; }
+  h2 { margin: 0 0 .5rem; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.8rem, 4.5vw, 4rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.05; }
   mark { background: linear-gradient(transparent 58%, var(--mark) 58%); color: inherit; padding: 0 .1em; }
   .sub { margin: 1.6rem 0 0; max-width: 40rem; color: var(--muted); font-size: clamp(1.15rem, 2.2vw, 1.6rem); line-height: 1.45; }
   .lead { margin: 0 0 2.4rem; max-width: 44rem; color: var(--muted); font-size: clamp(1.05rem, 1.9vw, 1.3rem); line-height: 1.45; }
   a { color: var(--green); font-weight: 600; text-underline-offset: 3px; }
 
   /* hero runner blocks: spin up one by one, hold, then spin down, on a loop */
-  .blocks { display: flex; gap: .55rem; margin-top: 2.4rem; }
-  .blocks i { width: 2.1rem; height: 2.1rem; border: 2px solid var(--ink); background: var(--green); border-radius: 6px; transform: scale(0); animation: cycle 7s ease-in-out infinite; }
+  .blocks { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 2rem; max-width: 100%; }
+  .blocks i { width: clamp(1.4rem, 5vw, 2.1rem); height: clamp(1.4rem, 5vw, 2.1rem); border: 2px solid var(--ink); background: var(--green); border-radius: 6px; transform: scale(0); animation: cycle 7s ease-in-out infinite; }
   .blocks i:nth-child(odd) { background: var(--orange); }
   @keyframes cycle {
     0% { transform: scale(0); opacity: 1; }
@@ -129,7 +133,8 @@
   .exit b { display: block; font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
   .exit.go { background: #c7ebe5; }
 
-  .cmp { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 6px 6px 0 var(--ink); overflow: hidden; }
+  .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; margin: 0.8rem 0; box-shadow: 6px 6px 0 var(--ink); border: 2px solid var(--ink); }
+  .cmp { width: 100%; min-width: 480px; border-collapse: separate; border-spacing: 0; background: var(--card); overflow: hidden; }
   .cmp th, .cmp td { padding: .65rem .9rem; text-align: center; border-bottom: 1px dashed rgba(27,42,38,.25); font-size: .98rem; }
   .cmp th { background: var(--ink); color: var(--paper); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; border-bottom: 0; }
   .cmp td:first-child, .cmp th:first-child { text-align: left; font-weight: 700; }
@@ -152,14 +157,39 @@
   .cards.six { grid-template-columns: repeat(3, 1fr); }
   .cards.six .card .t { font-size: 1.1rem; margin: .3rem 0 .2rem; }
   .cards.six .card .d { font-size: .9rem; }
-  @media (max-width: 900px) { .split, .net, .arch, .dflow, .cards.six, .cards.four { grid-template-columns: 1fr; } .arr { display: none; } .dstep + .dstep::before { display: none; } }
+  @media (max-width: 900px) {
+    .split, .net, .arch, .dflow, .cards.six, .cards.four { grid-template-columns: 1fr; }
+    .arr { display: block; transform: rotate(90deg); margin: 0.2rem auto; font-size: 1.4rem; }
+    .dstep + .dstep::before { content: "↓"; position: static; display: block; text-align: center; margin: 0.4rem 0; font-size: 1.3rem; color: var(--orange); font-weight: 900; }
+    .net .mid { transform: rotate(90deg); margin: 0.4rem auto; font-size: 1.8rem; }
+    .net .mid small { transform: rotate(-90deg); display: inline-block; margin-left: 0.5rem; }
+  }
+  @media (max-width: 640px) {
+    .cards { grid-template-columns: 1fr; }
+    .kicker { font-size: 0.78rem; margin-bottom: 0.7rem; }
+    .lead { font-size: 0.95rem; line-height: 1.45; margin-bottom: 1.2rem; }
+    .sub { font-size: 1.05rem; line-height: 1.4; }
+    .card { padding: 0.9rem 1.1rem; }
+    .code { font-size: 0.82rem; padding: 0.8rem 1rem; overflow-x: auto; }
+  }
 
   /* controls */
-  #nav { position: fixed; bottom: 2.4vh; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 1.2rem; z-index: 10; }
-  #nav button, #nav a.hub-btn { background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 10px; box-shadow: 3px 3px 0 var(--ink); padding: .45rem 1.2rem; font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .4rem; }
-  #nav button:active, #nav a.hub-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-  #nav button:focus-visible, #nav a.hub-btn:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
-  #count { color: var(--muted); min-width: 3.5rem; text-align: center; font-weight: 700; }
+  #nav {
+    position: fixed; bottom: 1.8vh; left: 50%; transform: translateX(-50%);
+    display: flex; justify-content: center; align-items: center; gap: .5rem; z-index: 100;
+    background: rgba(245, 241, 232, 0.94); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 2px solid var(--ink); border-radius: 14px; padding: 0.35rem 0.6rem;
+    box-shadow: 0 4px 14px rgba(27, 42, 38, 0.12); width: calc(100% - 1.5rem); max-width: 420px;
+  }
+  #nav button, #nav a.hub-btn {
+    background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 8px;
+    box-shadow: 2px 2px 0 var(--ink); padding: .45rem .85rem; font-size: .92rem; font-weight: 700;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .35rem;
+    min-height: 40px; touch-action: manipulation; flex-shrink: 0;
+  }
+  #nav button:active, #nav a.hub-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+  #nav button:focus-visible, #nav a.hub-btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  #count { color: var(--muted); min-width: 3.2rem; text-align: center; font-weight: 700; font-size: 0.9rem; flex-shrink: 0; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .step { opacity: 1; } .blocks i { transform: none; } }
 </style>
 </head>
@@ -240,16 +270,18 @@
     <p class="kicker">The options</p>
     <h2>Why a <mark>fleet</mark> and not the alternatives</h2>
     <p class="lead">Each alternative gives up something we need.</p>
-    <table class="cmp">
-      <thead><tr><th></th><th>GitHub-hosted</th><th>Always-on self-hosted</th><th class="us">Our fleet</th></tr></thead>
-      <tbody>
-        <tr><td>Reaches private databases</td><td class="n">✗</td><td class="y">✓</td><td class="us y">✓</td></tr>
-        <tr><td>Cost when idle</td><td class="y">None</td><td class="n">Paid 24/7</td><td class="us y">Near zero</td></tr>
-        <tr><td>Fresh machine per job</td><td class="y">✓</td><td class="n">✗</td><td class="us y">✓</td></tr>
-        <tr><td>Handles bursts</td><td class="y">✓</td><td class="n">Fixed size</td><td class="us y">Up to max_capacity</td></tr>
-        <tr><td>Who keeps it running</td><td class="m">GitHub</td><td class="m">Every team</td><td class="us m">Cloud Team, one pattern</td></tr>
-      </tbody>
-    </table>
+    <div class="table-wrap">
+      <table class="cmp">
+        <thead><tr><th></th><th>GitHub-hosted</th><th>Always-on self-hosted</th><th class="us">Our fleet</th></tr></thead>
+        <tbody>
+          <tr><td>Reaches private databases</td><td class="n">✗</td><td class="y">✓</td><td class="us y">✓</td></tr>
+          <tr><td>Cost when idle</td><td class="y">None</td><td class="n">Paid 24/7</td><td class="us y">Near zero</td></tr>
+          <tr><td>Fresh machine per job</td><td class="y">✓</td><td class="n">✗</td><td class="us y">✓</td></tr>
+          <tr><td>Handles bursts</td><td class="y">✓</td><td class="n">Fixed size</td><td class="us y">Up to max_capacity</td></tr>
+          <tr><td>Who keeps it running</td><td class="m">GitHub</td><td class="m">Every team</td><td class="us m">Cloud Team, one pattern</td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="slide tight">
@@ -466,7 +498,11 @@
   let i = 0;
   const show = n => {
     i = Math.max(0, Math.min(slides.length - 1, n));
-    slides.forEach((s, k) => s.classList.toggle('active', k === i));
+    slides.forEach((s, k) => {
+      const isActive = k === i;
+      s.classList.toggle('active', isActive);
+      if (isActive) s.scrollTop = 0;
+    });
     document.getElementById('count').textContent = `${i + 1} / ${slides.length}`;
     document.getElementById('prev').style.visibility = i === 0 ? 'hidden' : 'visible';
     document.getElementById('bar').style.width = `${((i + 1) / slides.length) * 100}%`;
@@ -478,14 +514,23 @@
     if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(i + 1);
     if (['ArrowLeft', 'PageUp'].includes(e.key)) show(i - 1);
   });
-  let x0 = null;
-  addEventListener('touchstart', e => { x0 = e.touches[0].clientX; });
+  let x0 = null, y0 = null;
+  addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+      x0 = e.touches[0].clientX;
+      y0 = e.touches[0].clientY;
+    }
+  }, { passive: true });
   addEventListener('touchend', e => {
-    if (x0 === null) return;
+    if (x0 === null || y0 === null) return;
     const dx = e.changedTouches[0].clientX - x0;
-    if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1));
+    const dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      show(i + (dx < 0 ? 1 : -1));
+    }
     x0 = null;
-  });
+    y0 = null;
+  }, { passive: true });
   show((parseInt(location.hash.slice(1), 10) || 1) - 1);
 </script>
 </body>

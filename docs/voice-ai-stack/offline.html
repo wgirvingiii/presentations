@@ -766,7 +766,7 @@
       </div>
 
       <!-- Interactive SVG Viewport -->
-      <div id="canvas-viewport" class="canvas-viewport">
+      <div id="canvas-viewport" class="canvas-viewport" style="touch-action: none;">
         <svg id="arch-svg" viewBox="0 0 1240 700" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <marker id="arrow-sky" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
@@ -786,7 +786,7 @@
             </marker>
           </defs>
 
-          <g id="pan-zoom-group" transform="translate(0, 0) scale(1)">
+          <g id="pan-zoom-group">
             <!-- LAYER SWIMLANES -->
             <g class="lane-rect" data-lane="ingress">
               <rect x="20" y="28" width="212" height="638" rx="14" fill="#1e293b" fill-opacity="0.48" stroke="#334155" stroke-width="1.2" />
@@ -1236,23 +1236,74 @@
 
     let currentMode = 'all';
     let selectedNodeId = 'llm-router';
-    let scale = 1;
-    let panX = 0;
-    let panY = 0;
-    let isPanning = false;
-    let startX = 0;
-    let startY = 0;
 
-    const panZoomGroup = document.getElementById('pan-zoom-group');
+    const svgEl = document.getElementById('arch-svg');
     const zoomReadout = document.getElementById('zoom-readout');
     const viewport = document.getElementById('canvas-viewport');
     const inspectorBody = document.getElementById('inspector-body');
     const inspectorBadge = document.getElementById('inspector-badge');
     const modeBanner = document.getElementById('mode-banner');
 
+    const BASE_W = 1240;
+    const BASE_H = 700;
+    let zoomLevel = 1.0;
+    let viewX = 0;
+    let viewY = 0;
+    let isPanning = false;
+    let startScreenX = 0;
+    let startScreenY = 0;
+    let startViewX = 0;
+    let startViewY = 0;
+    let hasDragged = false;
+
     function applyTransform() {
-      panZoomGroup.setAttribute('transform', `translate(${panX}, ${panY}) scale(${scale})`);
-      zoomReadout.textContent = `${Math.round(scale * 100)}%`;
+      const viewW = +(BASE_W / zoomLevel).toFixed(2);
+      const viewH = +(BASE_H / zoomLevel).toFixed(2);
+      svgEl.setAttribute('viewBox', `${+viewX.toFixed(2)} ${+viewY.toFixed(2)} ${viewW} ${viewH}`);
+      zoomReadout.textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+
+    function setZoom(newZoom, focusX, focusY) {
+      newZoom = Math.min(2.8, Math.max(0.45, +newZoom.toFixed(2)));
+      const oldW = BASE_W / zoomLevel;
+      const oldH = BASE_H / zoomLevel;
+      const newW = BASE_W / newZoom;
+      const newH = BASE_H / newZoom;
+
+      const fX = (focusX !== undefined) ? focusX : (viewX + oldW / 2);
+      const fY = (focusY !== undefined) ? focusY : (viewY + oldH / 2);
+
+      const ratioX = (fX - viewX) / oldW;
+      const ratioY = (fY - viewY) / oldH;
+
+      viewX = fX - ratioX * newW;
+      viewY = fY - ratioY * newH;
+      zoomLevel = newZoom;
+      applyTransform();
+    }
+
+    function screenToSvg(clientX, clientY) {
+      const rect = svgEl.getBoundingClientRect();
+      const viewW = BASE_W / zoomLevel;
+      const viewH = BASE_H / zoomLevel;
+      const rectAspect = rect.width / rect.height;
+      const viewBoxAspect = viewW / viewH;
+      let renderW = rect.width;
+      let renderH = rect.height;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if (rectAspect > viewBoxAspect) {
+        renderW = rect.height * viewBoxAspect;
+        offsetX = (rect.width - renderW) / 2;
+      } else {
+        renderH = rect.width / viewBoxAspect;
+        offsetY = (rect.height - renderH) / 2;
+      }
+
+      const svgX = viewX + ((clientX - rect.left - offsetX) / renderW) * viewW;
+      const svgY = viewY + ((clientY - rect.top - offsetY) / renderH) * viewH;
+      return { x: svgX, y: svgY, renderW, renderH };
     }
 
     function setMode(mode) {
@@ -1350,47 +1401,126 @@
     });
 
     document.querySelectorAll('.node-group').forEach(node => {
-      node.addEventListener('click', (e) => {
+      const handleSelect = (e) => {
+        if (hasDragged) return;
         e.stopPropagation();
         selectNode(node.dataset.id);
-      });
+      };
+      node.addEventListener('click', handleSelect);
+      node.addEventListener('touchend', handleSelect);
     });
 
     document.getElementById('zoom-in').addEventListener('click', () => {
-      scale = Math.min(2.2, +(scale + 0.15).toFixed(2));
-      applyTransform();
+      setZoom(zoomLevel + 0.2);
     });
     document.getElementById('zoom-out').addEventListener('click', () => {
-      scale = Math.max(0.55, +(scale - 0.15).toFixed(2));
-      applyTransform();
+      setZoom(zoomLevel - 0.2);
     });
     document.getElementById('zoom-reset').addEventListener('click', () => {
-      scale = 1;
-      panX = 0;
-      panY = 0;
+      zoomLevel = 1.0;
+      viewX = 0;
+      viewY = 0;
       applyTransform();
     });
 
     viewport.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.1 : -0.1;
-      scale = Math.min(2.2, Math.max(0.55, +(scale + delta).toFixed(2)));
-      applyTransform();
+      const pt = screenToSvg(e.clientX, e.clientY);
+      const factor = e.deltaY < 0 ? 1.15 : (1 / 1.15);
+      setZoom(zoomLevel * factor, pt.x, pt.y);
     }, { passive: false });
 
+    // Desktop mouse pan
     viewport.addEventListener('mousedown', (e) => {
       if (e.target.closest('.node-group')) return;
       isPanning = true;
-      startX = e.clientX - panX;
-      startY = e.clientY - panY;
+      hasDragged = false;
+      startScreenX = e.clientX;
+      startScreenY = e.clientY;
+      startViewX = viewX;
+      startViewY = viewY;
     });
+
     window.addEventListener('mousemove', (e) => {
       if (!isPanning) return;
-      panX = e.clientX - startX;
-      panY = e.clientY - startY;
+      const dx = e.clientX - startScreenX;
+      const dy = e.clientY - startScreenY;
+      if (Math.hypot(dx, dy) > 4) hasDragged = true;
+      const pt = screenToSvg(e.clientX, e.clientY);
+      const ratioX = (BASE_W / zoomLevel) / (pt.renderW || viewport.clientWidth);
+      const ratioY = (BASE_H / zoomLevel) / (pt.renderH || viewport.clientHeight);
+      viewX = startViewX - dx * ratioX;
+      viewY = startViewY - dy * ratioY;
       applyTransform();
     });
+
     window.addEventListener('mouseup', () => { isPanning = false; });
+
+    // Mobile touch pan & pinch-to-zoom
+    let initialPinchDist = null;
+    let initialPinchZoom = 1.0;
+    let pinchSvgCenter = null;
+
+    viewport.addEventListener('touchstart', (e) => {
+      hasDragged = false;
+      if (e.touches.length === 1) {
+        if (e.target.closest('.node-group')) return;
+        isPanning = true;
+        startScreenX = e.touches[0].clientX;
+        startScreenY = e.touches[0].clientY;
+        startViewX = viewX;
+        startViewY = viewY;
+      } else if (e.touches.length === 2) {
+        isPanning = false;
+        initialPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        initialPinchZoom = zoomLevel;
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        pinchSvgCenter = screenToSvg(midX, midY);
+      }
+    }, { passive: false });
+
+    viewport.addEventListener('touchmove', (e) => {
+      if (isPanning && e.touches.length === 1) {
+        const dx = e.touches[0].clientX - startScreenX;
+        const dy = e.touches[0].clientY - startScreenY;
+        if (Math.hypot(dx, dy) > 4) hasDragged = true;
+        e.preventDefault();
+        const pt = screenToSvg(e.touches[0].clientX, e.touches[0].clientY);
+        const ratioX = (BASE_W / zoomLevel) / (pt.renderW || viewport.clientWidth);
+        const ratioY = (BASE_H / zoomLevel) / (pt.renderH || viewport.clientHeight);
+        viewX = startViewX - dx * ratioX;
+        viewY = startViewY - dy * ratioY;
+        applyTransform();
+      } else if (e.touches.length === 2 && initialPinchDist && pinchSvgCenter) {
+        e.preventDefault();
+        const currentDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const factor = currentDist / initialPinchDist;
+        setZoom(initialPinchZoom * factor, pinchSvgCenter.x, pinchSvgCenter.y);
+      }
+    }, { passive: false });
+
+    viewport.addEventListener('touchend', (e) => {
+      if (e.touches.length === 0) {
+        isPanning = false;
+        initialPinchDist = null;
+        pinchSvgCenter = null;
+      } else if (e.touches.length === 1) {
+        isPanning = true;
+        startScreenX = e.touches[0].clientX;
+        startScreenY = e.touches[0].clientY;
+        startViewX = viewX;
+        startViewY = viewY;
+        initialPinchDist = null;
+        pinchSvgCenter = null;
+      }
+    });
 
     const modal = document.getElementById('mermaid-modal');
     const mermaidPre = document.getElementById('mermaid-code');
@@ -1429,6 +1559,7 @@
     document.getElementById('btn-download-svg').addEventListener('click', () => {
       const svgEl = document.getElementById('arch-svg');
       const clone = svgEl.cloneNode(true);
+      clone.setAttribute('viewBox', '0 0 1240 700');
       clone.setAttribute('style', 'background:#0f172a; font-family: system-ui, -apple-system, sans-serif;');
       const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
